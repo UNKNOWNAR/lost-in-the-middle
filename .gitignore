@@ -10,10 +10,13 @@ __pycache__/
 .env
 
 # ── Data (large, not tracked in git) ─────────────────────────
-data/
 qa_data/
 *.zip
 *.gz
+
+# Ignore excessively large data files (>100MB) to prevent GitHub push errors
+bm25.top1000.raggy-dev.jsonl
+per_query_passages.json
 
 # ── Runtime logs (generated during evaluation runs) ──────────
 results/gemma_results/live_output_gemini_gemma.txt
