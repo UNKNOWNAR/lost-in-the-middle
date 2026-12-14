@@ -1,218 +1,229 @@
-# Lost in the Middle — LLM Evaluation
+# Lost in the Middle in Non-Factoid RAG
 
-> A replication and extension of Liu et al. (2023), testing whether modern LLMs still struggle to retrieve information from the middle of long contexts.
+> Evaluating whether long-context LLMs (`Qwen 2.5 7B Instruct`) lose evidence buried in the middle of retrieved contexts when synthesizing multi-document, non-factoid answers.
 
-**Paper:** [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172) — Liu, Lin, Hewitt et al., 2023
+[![Hugging Face Dataset](https://img.shields.io/badge/HuggingFace-Dataset-yellow)](https://huggingface.co/datasets/UnknownAR/lost-in-the-middle-nonfactoid-rag)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ---
 
 ## Overview
 
-This project evaluates the **"Lost in the Middle"** phenomenon across three locally runnable / API-accessible models using the Natural Questions dataset. We test whether positioning a relevant document in the middle of a long context degrades model accuracy — and compare our findings against the original paper's results.
+Prior studies of the **"Lost in the Middle"** positional bias predominantly tested short-answer **factoid** QA (where locating a single fact or entity span in one gold passage suffices), leaving open how positional degradation affects real-world **non-factoid Retrieval-Augmented Generation (RAG)** that requires synthesizing evidence spread across multiple relevant documents into a coherent, grounded long-form response. In [`non_factoid/`](non_factoid/), we investigate whether `Qwen 2.5 7B Instruct` exhibits positional recall loss when the most evidence-dense ("nugget-rich") golden documents are systematically slid from the beginning (primacy) through the middle to the end (recency) of 20-, 40-, and 60-document contexts. Using AutoNuggetizer-style atomic nugget extraction and LLM-as-a-judge evaluation, we find a pronounced **U-shaped positional drop** at `k=60`: Vital Recall falls from **51.45%** at ranks `1-3` (primacy) to **42.40%** at ranks `21-23` (**−9.05 percentage points**) before partially recovering to **47.52%** at ranks `58-60` (recency).
 
 ---
 
-## Models Evaluated
+## Experimental Setup (`non_factoid/`)
 
-| # | Model | Provider | Access | Context Window | Scale |
-|---|-------|----------|--------|----------------|-------|
-| 1 | **Llama 3.1 8B** | Meta | Local (Ollama) | 128K tokens | Full dataset: 2,655 q/pos |
-| 2 | **Phi-3 Mini** | Microsoft | Local (Ollama) | 128K tokens | 300 q/pos |
-| 3 | **Gemma 4 31B-IT** | Google | Gemini API | 1M tokens | ~100 q/pos |
-| — | *Llama-2-70b-chat (paper)* | *Meta* | *VLLM* | *4K tokens* | *2,655 q/pos* |
-
----
-
-## Key Results
-
-### 10-Document Context
-
-| Model | Pos 0 (Beginning) | Pos 4 (Middle) | Pos 9 (End) | Mid Drop | U-Shape? |
-|-------|:-----------------:|:--------------:|:-----------:|:--------:|:--------:|
-| Llama 3.1 8B | 49.49% | 45.69% | 44.90% | −3.80% | Partial |
-| Phi-3 Mini | 38.33% | 31.00% | 38.67% | −7.33% | ✅ Strong |
-| Gemma 4 31B-IT *(truncated)* | 53.93% | 56.12% | 55.56% | flat | ❌ Flat |
-| *Llama-2-70b-chat (paper)* | *~64%* | *~52%* | *~61%* | *~−12%* | *✅ Classic* |
-
-See [`experiment_results.md`](./experiment_results.md) for the full analysis including 20-doc and 30-doc results.
+- **Benchmark Source:** TREC 2024 RAG Track (`raggy-dev` topics, UMBRELA `qrels`, MS MARCO v2.1 segmented passages via [`LDI-lab/trec-rag-2024`](https://huggingface.co/datasets/LDI-lab/trec-rag-2024))
+- **Query Cohort:** `119` queries with golden documents (`1` query with 0 golden docs excluded from `120` raw queries), cleaned to **`100` valid queries** for the `k=60` benchmark after excluding `17` degenerate token-loop queries and `2` safety-blocked queries
+- **Nugget Rubric:** `1,187` atomic nuggets (`vital` / `okay`) extracted by `gemini-3.1-flash-lite` and aligned to golden passages via `BAAI/bge-base-en-v1.5` cosine similarity
+- **Context Construction:** `k=20`, `k=40`, and `k=60` total documents per prompt across **`10` placement conditions (`1–10`)**, sliding the top `3` nugget-dense golden documents from primacy (`1–3`) to recency (`k-2..k`) among BM25 distractors
+- **Generator:** `Qwen/Qwen2.5-7B-Instruct` via vLLM (`temperature=0.0`, `max_tokens=1000`, Kaggle T4 ×2)
+- **Evaluators (LLM-as-a-Judge):** AutoNuggetizer-style nugget recall (`V_strict` / `Vital Recall`, `A_strict`, `Okay Recall`) judged by **Gemma 4 31B Instruct** (`gemma-4-31b-it`), with **LLaMA 3.3 70B** (`llama-3.3-70b-versatile` via Groq) fallback for safety-blocked entries
 
 ---
 
-## Project Structure
+## Key Results (`k=60`, 100 Cleaned Queries)
 
-```
-.
-├── src/                                   # Evaluation scripts
-│   ├── test.py                            # Gemma 4 31B-IT via Gemini API (10 docs)
-│   ├── test_gemma_baseline.py             # Gemma 4 closed-book baseline (Gemini API)
-│   ├── test_ollama.py                     # Phi-3 Mini via Ollama (10 docs, 300 q/pos)
-│   ├── test_baseline.py                   # Llama 3.1 8B closed-book baseline (Ollama)
-│   ├── check_context.py                   # Utility: measure prompt token lengths
-│   ├── kaggle_llama3.py                   # Llama 3.1 8B reference script (10 docs)
-│   ├── lost_in_the_middle_llama3_10docs.ipynb  # Kaggle notebook: Llama3 10 docs
-│   ├── lost_in_the_middle_llama3_20docs.ipynb  # Kaggle notebook: Llama3 20 docs
-│   └── lost_in_the_middle_llama3_30docs.ipynb  # Kaggle notebook: Llama3 30 docs
+Results below are reproduced verbatim from [`non_factoid/results/reports/RESULTS_k60.md`](non_factoid/results/reports/RESULTS_k60.md):
+
+| Condition | Gold Doc Ranks | V_strict (%) | A_strict (%) | Vital Recall (%) | Okay Recall (%) | Progress |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **k60_1** | 1-3 (Primacy) | **51.45%** | 40.40% | **51.45%** | 26.35% | **100/100 (100.0%)** |
+| **k60_2** | 7-9 | **49.05%** | 36.81% | **49.05%** | 21.22% | **100/100 (100.0%)** |
+| **k60_3** | 14-16 | **44.07%** | 33.18% | **44.07%** | 18.95% | **100/100 (100.0%)** |
+| **k60_4** | 21-23 | **42.40%** | 31.90% | **42.40%** | 18.62% | **100/100 (100.0%)** |
+| **k60_5** | 28-30 (Middle) | **43.18%** | 32.81% | **43.18%** | 18.92% | **100/100 (100.0%)** |
+| **k60_6** | 35-37 | **45.46%** | 34.57% | **45.46%** | 20.35% | **100/100 (100.0%)** |
+| **k60_7** | 42-44 | **43.00%** | 33.71% | **43.00%** | 20.74% | **100/100 (100.0%)** |
+| **k60_8** | 48-50 | **43.63%** | 33.56% | **43.63%** | 19.47% | **100/100 (100.0%)** |
+| **k60_9** | 54-56 | **47.72%** | 36.50% | **47.72%** | 21.41% | **100/100 (100.0%)** |
+| **k60_10** | 58-60 (Recency) | **47.52%** | 37.50% | **47.52%** | 23.96% | **100/100 (100.0%)** |
+
+- **Primacy peak (`k60_1`, ranks 1-3):** `51.45%` Vital Recall (`V_strict`)
+- **Middle trough (`k60_4`, ranks 21-23):** `42.40%` Vital Recall (`V_strict`) — a **−9.05 percentage-point** drop relative to primacy
+- **Recency recovery (`k60_10`, ranks 58-60):** `47.52%` Vital Recall (`V_strict`)
+
+---
+
+## Repository Structure
+
+```text
+lost-in-the-middle/
+├── non_factoid/                           # MAIN STUDY: TREC RAG 2024 non-factoid LitM
+│   ├── README.md                          # Quick entry point linking to PIPELINE.md
+│   ├── PIPELINE.md                        # Full build specification & methodology
+│   ├── PROGRESS_LOG.md                    # Execution log, filtering rationale, stats
+│   ├── prompts/                           # Generation and nugget-extraction prompts
+│   ├── src/
+│   │   ├── 01_data_preparation.py         # Parse TREC BM25 top-1000 & qrels
+│   │   ├── 01b_clean_data.py              # Remove queries with 0 golden passages
+│   │   ├── 02_nugget_creation.py          # Extract vital/okay nuggets (Gemini/Groq)
+│   │   ├── 03_nugget_doc_alignment.py     # Align nuggets to passages (BGE embeddings)
+│   │   ├── 04_context_builder.py          # Build 10-condition contexts for k=20/40/60
+│   │   ├── 05_generate_answers_qwen*.py   # vLLM answer generation on Kaggle T4 x2
+│   │   ├── 06_evaluate_answers*.py        # Nugget recall evaluation (API / vLLM)
+│   │   ├── 07_evaluate_support*.py        # Statement-level faithfulness evaluation
+│   │   ├── run_pipeline_evaluations.py    # Batch runner + report compiler (k=20/40)
+│   │   └── utils.py                       # Shared clients, rate limiting, checkpointing
+│   ├── scripts/
+│   │   ├── evaluate_k60_async.py          # Async Gemma 4 31B judge for k=60
+│   │   ├── evaluate_k60_groq.py           # Groq LLaMA 3.3 70B safety fallback for k=60
+│   │   ├── generate_k60_report.py         # Generates RESULTS_k60.md (100-query filter)
+│   │   ├── plot_k60_final.py              # k=60 Vital/Okay Recall figures
+│   │   ├── plot_updated_graphs.py         # k=40 & k=60 Vital/Okay Recall figures
+│   │   └── plot_strict_graphs.py          # k=40 & k=60 V_strict / A_strict figures
+│   ├── notebooks/                         # Kaggle generation notebooks (k=20)
+│   ├── hf_dataset/                        # Hugging Face dataset packaging & upload scripts
+│   ├── data/
+│   │   ├── raw/                           # Raw TREC BM25 JSONL & qrels (gitignored)
+│   │   └── processed/                     # Queries, nuggets, alignment, contexts, evals
+│   └── results/
+│       ├── reports/                       # RESULTS_k20.md, RESULTS_k40.md, RESULTS_k60.md
+│       ├── figures/                       # Generated plots for k=20, k=40, k=60
+│       └── logs/                          # Evaluation run logs
 │
-├── utilities/                             # Post-processing & graphing utilities
-│   ├── parse_logs.py                      # Parse live_output.txt logs into JSON
-│   ├── plot_gemma_graph.py                # Plot Gemma 4 evaluation results
-│   ├── plot_phi3_zoomed.py                # Plot Phi-3 zoomed results (no baseline)
-│   ├── plot_llama3_comparison.py          # Plot Llama3 multi-context comparison
-│   ├── plot_baseline_graphs.py            # Overlay baseline on evaluation graphs
-│   ├── plot_zoomed_no_baseline.py         # Zoomed Llama3 10-doc graph
-│   ├── plot_paper_10_30_docs.py           # Reproduce paper figures (10 & 30 docs)
-│   ├── plot_paper_results.py              # Reproduce paper figures (20 docs)
-│   └── recalculate_gemma_accuracy.py      # Recalculate Gemma accuracy with truncation
+├── factoid/                               # SECONDARY: NQ-Open factoid replication
+│   ├── src/                               # Llama 3.1, Qwen 2.5, Phi-3 eval scripts & notebooks
+│   ├── utilities/                         # Log parsers & U-curve plotting scripts
+│   ├── results/                           # Per-model NQ-Open results & figures
+│   ├── data/                              # NQ-Open QA data (gitignored)
+│   └── lost-in-the-middle/                # Upstream Liu et al. reference repo
 │
-├── results/
-│   ├── gemma_results/
-│   │   └── gemma_4_31b_it_graph.png       # Gemma evaluation graph (truncated)
-│   ├── llama 3.1 8b/
-│   │   ├── 10documents_results/           # Results JSON + graphs for 10-doc run
-│   │   ├── 20documents_results/           # Results JSON + graphs for 20-doc run
-│   │   └── 30documents_results/           # Results JSON + graphs for 30-doc run
-│   ├── phi3_results/
-│   │   └── ollama_graph_zoomed.png        # Phi-3 U-curve graph (zoomed, no baseline)
-│   ├── paper_original_10docs.png          # Original paper figure (10 docs)
-│   ├── paper_original_30docs.png          # Original paper figure (30 docs)
-│   └── paper_original_results.png         # Original paper figure (20 docs)
-│
-├── data/                                  # Dataset files (git-ignored, large)
-│   └── qa_data/                           # NQ-open JSONL files per position/context
-│
-├── lost-in-the-middle/                    # Original paper repo (git submodule, ignored)
-├── experiment_results.md                  # Full experiment write-up & analysis
 ├── requirements.txt                       # Python dependencies
-└── .env                                   # API keys (git-ignored)
+├── LICENSE                                # MIT License
+└── .gitignore                             # Excludes .env, venv/, API keys, large data
 ```
 
 ---
 
-## Setup
+## Environment Setup
 
-### 1. Clone and set up the environment
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/UNKNOWNAR/lost-in-the-middle.git
+   cd lost-in-the-middle
+   ```
 
-```bash
-git clone https://github.com/your-username/lost-in-the-middle-eval.git
-cd lost-in-the-middle-eval
+2. **Create a virtual environment and install dependencies:**
+   ```bash
+   python -m venv venv
+   # Windows:
+   venv\Scripts\activate
+   # macOS / Linux:
+   source venv/bin/activate
 
-python -m venv venv
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-pip install -r requirements.txt
-```
+3. **Configure API keys in `.env` (gitignored):**
+   ```env
+   GEMINI_API_KEY=your_google_ai_studio_key
+   GROQ_API_KEY=your_groq_api_key
+   HF_TOKEN=your_huggingface_token   # only needed for HF dataset upload
+   ```
 
-### 2. Configure API keys
-
-Create a `.env` file in the root:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key_here
-```
-
-Only required for the Gemma 4 31B-IT experiments.
-
-### 3. Set up the dataset
-
-The dataset is the Natural Questions subset from the original paper's repository. Place the unzipped `qa_data/` folder under `data/`:
-
-```
-data/
-└── qa_data/
-    ├── 10_total_documents/
-    │   ├── nq-open-10_total_documents_gold_at_0.jsonl
-    │   ├── nq-open-10_total_documents_gold_at_4.jsonl
-    │   └── nq-open-10_total_documents_gold_at_9.jsonl
-    ├── 20_total_documents/
-    └── 30_total_documents/
-```
-
-> The original `.jsonl.gz` files from the paper can also be used — `check_context.py` and the Gemma/Phi-3 scripts support gzip. The Kaggle notebooks use unzipped `.jsonl` files.
+4. **Download raw TREC 2024 RAG data into `non_factoid/data/raw/`:**
+   - Download `bm25.top1000.raggy-dev.jsonl` and `qrels.umbrela.rag24.test.txt` from [`LDI-lab/trec-rag-2024`](https://huggingface.co/datasets/LDI-lab/trec-rag-2024) (subject to Microsoft MS MARCO v2.1 non-commercial research terms).
 
 ---
 
-## Running the Experiments
+## Step-by-Step Reproduction (`non_factoid/`)
 
-### Phi-3 Mini (Ollama, local)
-
-Make sure Ollama is running and `phi3` model is pulled:
+Run commands from the repository root (`lost-in-the-middle/`):
 
 ```bash
-ollama pull phi3
-python src/test_ollama.py
+# 1. Prepare per-query passage pools and drop queries with 0 golden passages
+python non_factoid/src/01_data_preparation.py
+python non_factoid/src/01b_clean_data.py
+
+# 2. Extract atomic vital/okay nuggets (Gemini Flash-Lite or Groq)
+python non_factoid/src/02_nugget_creation.py --provider gemini
+
+# 3. Align nuggets to golden documents using local BAAI/bge-base-en-v1.5 embeddings
+python non_factoid/src/03_nugget_doc_alignment.py
+
+# 4. Build 10-condition contexts for k=20, k=40, and k=60
+python non_factoid/src/04_context_builder.py --k 20
+python non_factoid/src/04_context_builder.py --k 40
+python non_factoid/src/04_context_builder.py --k 60
 ```
 
-Outputs to: `results/phi3_results/`
+5. **Generate answers (Kaggle T4 ×2 with vLLM):**
+   - Run `non_factoid/notebooks/litm_qwen_k20_10point.ipynb` (`k=20`), `non_factoid/src/05_generate_answers_qwen.py` (`k=40`), and `non_factoid/src/05_generate_answers_qwen_k60.py` (`k=60`), placing JSONL outputs under `non_factoid/data/processed/generated_answers/`.
 
-### Gemma 4 31B-IT (Gemini API)
+6. **Evaluate answers and generate reports/figures:**
+   ```bash
+   # k=20 and k=40 nugget + support evaluation pipeline
+   python non_factoid/src/run_pipeline_evaluations.py --k 20
+   python non_factoid/src/run_pipeline_evaluations.py --k 40
 
-```bash
-python src/test.py
-```
+   # k=60 async Gemma 4 31B judge + Groq LLaMA 3.3 70B fallback
+   python non_factoid/scripts/evaluate_k60_async.py
+   python non_factoid/scripts/evaluate_k60_groq.py
 
-Outputs to: `results/gemma_results/`
+   # Generate k=60 consolidated report and plots
+   python non_factoid/scripts/generate_k60_report.py
+   python non_factoid/scripts/plot_k60_final.py
+   python non_factoid/scripts/plot_updated_graphs.py
+   python non_factoid/scripts/plot_strict_graphs.py
+   ```
 
-### Llama 3.1 8B (Kaggle GPU)
-
-The Llama experiments require a Kaggle GPU environment (T4 x2) due to runtime length (~4–28 hours). Use the notebooks in `src/`:
-
-- `src/lost_in_the_middle_llama3_10docs.ipynb` — 10-document evaluation
-- `src/lost_in_the_middle_llama3_20docs.ipynb` — 20-document evaluation  
-- `src/lost_in_the_middle_llama3_30docs.ipynb` — 30-document evaluation
-
-Upload the dataset to Kaggle and update `DATASET_PATH` in the notebook config before running.
-
-### Baselines (no-document / closed-book)
-
-```bash
-# Llama 3.1 8B closed-book baseline
-python src/test_baseline.py
-
-# Gemma 4 closed-book baseline
-python src/test_gemma_baseline.py
-```
+See [`non_factoid/PIPELINE.md`](non_factoid/PIPELINE.md) and [`non_factoid/PROGRESS_LOG.md`](non_factoid/PROGRESS_LOG.md) for full architecture notes, filtering details, and vLLM/Kaggle configuration details.
 
 ---
 
-## Generating Graphs
+## Secondary Replication (`factoid/`)
 
-All graph scripts are in `utilities/`. Run from the project root:
+The [`factoid/`](factoid/) directory contains a secondary replication of Liu et al. (2024) on **Natural Questions (NQ-Open)** across `10`, `20`, and `30` document contexts, evaluating **Llama 3.1 8B**, **Phi-3 Mini**, **Qwen 2.5 7B**, and **Gemma 4 31B-IT** using substring exact-match accuracy (`factoid/src/` and `factoid/utilities/`).
 
-```bash
-# Phi-3 zoomed U-curve
-python utilities/plot_phi3_zoomed.py
+---
 
-# Gemma 4 evaluation graph (with truncation annotation)
-python utilities/plot_gemma_graph.py
+## Hugging Face Dataset
 
-# Llama3 10-doc zoomed graph (no baseline)
-python utilities/plot_zoomed_no_baseline.py
+All processed queries (`119` total with `is_clean_100` boolean flag), extracted nuggets (`1,187`), embedding alignments, TREC `qrels`, `k=20/40/60` contexts (document IDs + local reconstruction script for MS MARCO v2.1 compliance), Qwen 2.5 7B answers, and judge evaluations are published on Hugging Face:
 
-# Llama3 comparison across 10/20/30 docs
-python utilities/plot_llama3_comparison.py
+- **Dataset:** https://huggingface.co/datasets/UnknownAR/lost-in-the-middle-nonfactoid-rag
+
+```python
+from datasets import load_dataset
+
+ds = load_dataset("UnknownAR/lost-in-the-middle-nonfactoid-rag", "k60", split="train")
 ```
 
 ---
 
-## Methodology Notes
+## License
 
-- **Answer matching:** Case-insensitive substring match on `answers[0]` (the primary answer)
-- **Response truncation:** Applied for Gemma (verbose model) — response truncated at first `\n` before matching, consistent with the original paper's `best_subspan_em`
-- **Context window:** `num_ctx=4096` for Phi-3 and Llama3 10-doc; `num_ctx=8192` for Llama3 30-doc
-- **Temperature:** `0.0` for all models (deterministic)
+- Repository code and scripts are released under the **MIT License** — see [`LICENSE`](LICENSE).
+- Underlying TREC 2024 RAG `qrels` and MS MARCO v2.1 passage identifiers/corpora remain governed by [Microsoft's MS MARCO Terms and Conditions](https://microsoft.github.io/msmarco/) (non-commercial research use only) and NIST/TREC evaluation guidelines.
 
 ---
 
 ## Citation
 
 ```bibtex
-@article{liu2023lost,
+@misc{sarkar2026litmnonfactoid,
+  title={Lost in the Middle in Non-Factoid Retrieval-Augmented Generation},
+  author={Sarkar, Arinjay},
+  year={2026},
+  howpublished={\url{https://github.com/UNKNOWNAR/lost-in-the-middle}}
+}
+
+@article{liu2024lost,
   title={Lost in the Middle: How Language Models Use Long Contexts},
-  author={Liu, Nelson F and Lin, Kevin and Hewitt, John and Paranjape, Ashwin and Bevilacqua, Michele and Petroni, Fabio and Liang, Percy},
-  journal={arXiv preprint arXiv:2307.03172},
-  year={2023}
+  author={Liu, Nelson F. and Lin, Kevin and Hewitt, John and Paranjape, Ashwin and Bevilacqua, Michele and Petroni, Fabio and Liang, Percy},
+  journal={Transactions of the Association for Computational Linguistics},
+  volume={12},
+  pages={157--173},
+  year={2024}
+}
+
+@inproceedings{pradeep2025ragnarok,
+  title={Ragnar{\"o}k: A Reusable RAG Framework and Baselines for TREC 2024 Retrieval-Augmented Generation Track},
+  author={Pradeep, Ronak and Thakur, Nandan and Sharifymoghaddam, Sahel and Zhang, Eric and Nguyen, Ryan and Campos, Daniel and Craswell, Nick and Lin, Jimmy},
+  booktitle={ECIR},
+  year={2025}
 }
 ```

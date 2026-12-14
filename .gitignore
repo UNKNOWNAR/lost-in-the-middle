@@ -1,24 +1,37 @@
 # ── Python ────────────────────────────────────────────────────
 venv/
+.venv/
+env/
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
 *.egg-info/
 .eggs/
 
-# ── Environment & secrets ─────────────────────────────────────
+# ── Environment, secrets & API keys ───────────────────────────
 .env
+.env.*
+!.env.example
+*.key
+*.pem
+*api_key*
+*apikey*
+*secret*
+credentials*.json
 
-# ── Data (large, not tracked in git) ─────────────────────────
+# ── Data & caches (large or local) ────────────────────────────
 qa_data/
 *.zip
 *.gz
+.cache/
+non_factoid/hf_dataset/staging/
 
 # Ignore excessively large data files (>100MB) to prevent GitHub push errors
 bm25.top1000.raggy-dev.jsonl
 per_query_passages.json
 
-# ── Runtime logs (generated during evaluation runs) ──────────
+# ── Runtime logs & temporary files ────────────────────────────
 results/gemma_results/live_output_gemini_gemma.txt
 results/gemma_results/live_output_gemma_baseline.txt
 results/phi3_results/live_output_ollama.txt
@@ -26,6 +39,10 @@ results/llama 3.1 8b/live_output_baseline.txt
 results/llama 3.1 8b/10documents_results/live_output_llama3.txt
 results/llama 3.1 8b/20documents_results/live_output_llama3.txt
 results/llama 3.1 8b/30documents_results/live_output_llama3.txt
+*.tmp
+*.swp
+*~
+__MACOSX/
 
 # ── Original paper submodule (cloned separately) ──────────────
 lost-in-the-middle/
