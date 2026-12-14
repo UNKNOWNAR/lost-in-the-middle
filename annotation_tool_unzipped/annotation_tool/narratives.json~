@@ -1,0 +1,25 @@
+{
+    "user": "mandar",
+    "general-guideline": "I have generally tried to include text neighbouring the core information content in order to ensure that the highlighted excerpt sounds natural, is self-contained (to the extent possible), and easy to read. Clauses / phrases / word sequences that are clearly not relevant, and whose omission does not affect readability / comprehensibility have been omitted."
+}
+{
+    "user": "mandar",
+    "qid": "1037798",
+    "query": "who is robert gray",
+    "definitely relevant": "Any short, one-line answer of the form \"Robert Gray was an American trader and explorer\".",
+    "possibly relevant": "Any information that might appear in an encyclopedia article on Robert Gray has been marked relevant. When marking some snippets, I have used my judgment about whether a pronoun ('he') refers to Robert Gray, or some other person."
+}
+{
+    "user": "mandar",
+    "qid": "104861",
+    "query": "cost of interior concrete flooring",
+    "definitely relevant": "To be definitely relevant, specific monetary amounts relating to the overall cost have to be mentioned. Cost of resurfacing existing concrete slabs is regarded as relevant.",
+    "possibly relevant": "Any information that would be included in a comprehensive, detailed guide, including factors (like location, type of floor, quality of work, inflation, etc.) that affect the cost of concrete flooring, even if the effect is not quantitatively specified. This DOES NOT include self-evident / obvious advice, e.g., \"shop around\", \"get quotes\", which are irrelevant. Qualitative comparisons (e.g., cheaper / more expensive) between the cost of concrete flooring and other flooring options that do not indicate the actual costs of concrete flooring are irrelevant. References / pointers to useful information, e.g., more information here / below / on the web, etc. are also irrelevant."
+}
+{
+    "user": "mandar",
+    "qid": "1063750",
+    "query": "why did the us volunterilay enter ww1",
+    "definitely relevant": "",
+    "possibly relevant": ""
+}

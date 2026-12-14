@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Annotation Tool</title>
+    <style>
+        body { font-family: Arial; margin: 40px; }
+        #doc {
+            border: 1px solid #ccc;
+            padding: 15px;
+            line-height: 1.6;
+            max-height: 600px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        .search-highlight {
+            background-color: #ffeb3b;
+            padding: 2px;
+            border-radius: 3px;
+        }
+        .span-item {
+            background: #eef;
+            margin: 5px 0;
+            padding: 5px;
+        }
+        .highlight {
+        background-color: #aeefff;  /* light cyan */
+        padding: 2px;
+        border-radius: 3px;
+        }
+        .highlight-definitely {
+            background-color: #90EE90;
+            padding: 2px;
+            border-radius: 3px;
+        }
+
+        .highlight-possibly {
+            background-color: #FFD580;
+            padding: 2px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- 🔥 USER INIT + REDIRECT -->
+<script>
+let USER = localStorage.getItem("user");
+
+if (!USER) {
+    USER = prompt("Enter your username:");
+    if (!USER) USER = "default";
+    localStorage.setItem("user", USER);
+}
+
+// redirect with user param (required for backend resume)
+if (!window.location.search.includes("user=")) {
+    window.location.href = `/?user=${USER}`;
+}
+
+// expose globally
+window.USER = USER;
+</script>
+
+
+<!-- UI -->
+<p>User: <span id="user_display"></span></p>
+<button onclick="changeUser()">Change User</button>
+
+<h2>Query</h2>
+<p id="query">{{ data.query }}</p>
+
+{% if data.query_desc is defined %}
+    <h3>Description</h3>
+    <p id="query_desc">{{ data.query_desc }}</p>
+
+    <h3>Narrative</h3>
+    <p id="query_narr">{{ data.query_narr }}</p>
+{% endif %}
+
+<h2>Document</h2>
+<div style="margin-bottom: 10px;">
+    <input type="text" id="searchInput" placeholder="Search in document..." onkeypress="handleSearchKeyPress(event)" style="width: 300px; padding: 5px;">
+    <button onclick="triggerSearch()">Search</button>
+    <button onclick="clearSearch()">Clear Search</button>
+</div>
+<div id="doc">{{ data.doc }}</div>
+
+<br>
+
+<button onclick="addSpan('definitely_relevant')">Definitely Rel.</button>
+<button onclick="addSpan('possibly_relevant')">Possibly Rel.</button>
+<button onclick="clearSpans()">Clear All</button>
+<button onclick="submitData()">Submit</button>
+
+<input id="qid_input" placeholder="Enter QID">
+<button onclick="jumpQID()">Go</button>
+
+<p>
+    Remaining docs for this query: 
+    Progress: 
+    <span id="progress_done">{{ done }}</span> /
+    <span id="progress_total">{{ total }}</span>
+</p>
+
+<h3>Selected Spans</h3>
+<div id="spans"></div>
+
+
+<!-- DATA from backend -->
+<script id="server-data" type="application/json">
+{{ data | tojson }}
+</script>
+<script>
+const DATA = JSON.parse(document.getElementById('server-data').textContent);
+</script>
+
+<!-- USER display + change -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.getElementById("user_display").innerText = window.USER;
+});
+
+function changeUser() {
+    const newUser = prompt("Enter new username:");
+    if (!newUser) return;
+
+    localStorage.setItem("user", newUser);
+    window.location.href = `/?user=${newUser}`;
+}
+
+</script>
+
+<!-- Search highlighting logic -->
+<script>
+let searchQuery = "";
+
+function triggerSearch() {
+    searchQuery = document.getElementById("searchInput").value.toLowerCase();
+    renderDocument(); // Re-render to apply search highlights
+}
+
+function handleSearchKeyPress(event) {
+    if (event.key === "Enter") {
+        triggerSearch();
+    }
+}
+
+function clearSearch() {
+    document.getElementById("searchInput").value = "";
+    searchQuery = "";
+    renderDocument();
+}
+
+function autoSearchQuery() {
+    // Optionally pre-fill search with main query terms if desired
+    // Or just let user search manually
+}
+</script>
+
+
+<!-- MAIN JS -->
+<script src="/static/script.js"></script>
+
+</body>
+</html>

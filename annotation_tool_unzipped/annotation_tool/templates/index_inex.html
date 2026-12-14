@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Annotation Tool</title>
+    <style>
+        body { font-family: Arial; margin: 40px; }
+        #doc {
+            border: 1px solid #ccc;
+            padding: 15px;
+            line-height: 1.6;
+        }
+        .span-item {
+            background: #eef;
+            margin: 5px 0;
+            padding: 5px;
+        }
+        .highlight {
+        background-color: #aeefff;  /* light cyan */
+        padding: 2px;
+        border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- 🔥 USER INIT + REDIRECT -->
+<script>
+let USER = localStorage.getItem("user");
+
+if (!USER) {
+    USER = prompt("Enter your username:");
+    if (!USER) USER = "default";
+    localStorage.setItem("user", USER);
+}
+
+// redirect with user param (required for backend resume)
+if (!window.location.search.includes("user=")) {
+    window.location.href = `/?user=${USER}`;
+}
+
+// expose globally
+window.USER = USER;
+</script>
+
+
+<!-- UI -->
+<p>User: <span id="user_display"></span></p>
+<button onclick="changeUser()">Change User</button>
+
+<h2>Query</h2>
+<p id="query">{{ data.query }}</p>
+
+<h2>Document</h2>
+<div id="doc">{{ data.doc }}</div>
+
+<br>
+
+<button onclick="addSpan()">Add Span</button>
+<button onclick="clearSpans()">Clear All</button>
+<button onclick="submitData()">Submit</button>
+
+<input id="qid_input" placeholder="Enter QID">
+<button onclick="jumpQID()">Go</button>
+
+<p>
+    Remaining docs for this query: 
+    Progress: 
+    <span id="progress_done">{{ done }}</span> /
+    <span id="progress_total">{{ total }}</span>
+</p>
+
+<h3>Selected Spans</h3>
+<div id="spans"></div>
+
+
+<!-- DATA from backend -->
+<script>
+const DATA = {
+    qid: "{{ data.qid }}",
+    docid: "{{ data.docid }}",
+    query: `{{ data.query }}`,
+    doc: `{{ data.doc }}`
+};
+</script>
+
+
+<!-- USER display + change -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.getElementById("user_display").innerText = window.USER;
+});
+
+function changeUser() {
+    const newUser = prompt("Enter new username:");
+    if (!newUser) return;
+
+    localStorage.setItem("user", newUser);
+    window.location.href = `/?user=${newUser}`;
+}
+
+</script>
+
+
+<!-- MAIN JS -->
+<script src="/static/script_inex.js"></script>
+
+</body>
+</html>
